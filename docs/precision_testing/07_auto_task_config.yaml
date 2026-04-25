@@ -1,0 +1,49 @@
+execution:
+  mode: semi-auto
+  max_parallel_tasks: 1
+  stop_on_failure: true
+  auto_commit: false
+  commit_message_prefix: "[precisionqa]"
+
+branch:
+  name: "zengfankai"
+  create_if_missing: false
+  base_branch: "main"
+
+commit:
+  auto_stage: false
+  conventional_commits: true
+  message_template: "docs(precisionqa): [description]"
+
+status_tracking:
+  file: "docs/precision_testing/04_task_list.md"
+  format: "text"
+  update_frequency: "after_each_task"
+
+progress_documentation:
+  enabled: true
+  file: "docs/precision_testing/progress.md"
+  include_timestamps: true
+
+blocking_conditions:
+  - condition: "Uncommitted changes in working directory"
+    action: "ask"
+  - condition: "Core dependency service unreachable"
+    action: "stop"
+  - condition: "Validation gate failure"
+    action: "stop"
+
+environments:
+  order: ["dev", "test", "staging", "prod"]
+  deploy_sequence: true
+  require_approval: ["staging", "prod"]
+
+validation:
+  pre_task:
+    - "echo pre-task-check"
+  post_task:
+    - "echo post-task-check"
+  pre_phase:
+    - "echo pre-phase-check"
+  post_phase:
+    - "echo post-phase-check"
