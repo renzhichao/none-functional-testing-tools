@@ -1,0 +1,150 @@
+# AUTO_TASK_CONFIG —— PrecisionQA Spring Boot
+# 老师讲的 Harness 四件套之三：Automation Rules / Auto Task Config
+# 用途：让 AI Coding 工具按既定规则自动从 task_list 取任务、执行、提交、流转状态
+
+version: 1
+project: precision-qa-springboot
+spec_root: docs/specs/precision_testing_springboot
+
+# ---------- 任务来源 ----------
+task_source:
+  file: TASK_LIST_PrecisionQA_SpringBoot.md
+  id_pattern: "PQA-\\d+-\\d+"
+  status_field: status              # 任务文件中的状态字段
+  status_values:
+    pending: pending
+    in_progress: in_progress
+    blocked: blocked
+    completed: completed
+
+# ---------- 执行约束 ----------
+execution:
+  agent_type: sub_agent             # 用 Claude Code 的 sub-agent，不占主 session 上下文
+  parallelism: 1                    # 串行，避免 AI 之间打架
+  on_block: pause_and_notify        # 阻塞时停下来等人，不要硬猜
+  max_attempts_per_task: 3
+  attempt_backoff_seconds: [30, 120, 300]
+
+  # 上下文注入：AI 接到任务时强制载入这些文档
+  context_injection:
+    always:
+      - GAP_PrecisionQA_SpringBoot.md
+      - REQ_PrecisionQA_SpringBoot.md
+      - FIP_PrecisionQA_SpringBoot.md
+      - NAMING_PrecisionQA_SpringBoot.md
+      - FAILURE_PATTERNS_PrecisionQA_SpringBoot.md
+    by_module:
+      precision-diff:
+        - INFRA_DEPENDENCIES_PrecisionQA_SpringBoot.md
+      precision-graph:
+        - INFRA_DEPENDENCIES_PrecisionQA_SpringBoot.md
+      precision-coverage:
+        - INFRA_DEPENDENCIES_PrecisionQA_SpringBoot.md
+
+# ---------- 任务调度 ----------
+scheduling:
+  pick_strategy: priority_then_id   # P0 优先，同优先级按 ID 升序
+  respect_dependencies: true        # 依赖未完成时跳过
+  one_task_at_a_time: true          # 老师强调：一个一个跑
+
+# ---------- 任务执行流程 ----------
+flow:
+  - name: load_context
+    action: read_files
+    targets: "{context_injection.always} + {context_injection.by_module[task.module]}"
+
+  - name: update_status_to_in_progress
+    action: update_task_status
+    value: in_progress
+    fail_if_already: in_progress
+
+  - name: execute
+    action: agentic_implement
+    agent: sub_agent
+    prompts:
+      - "严格遵守 NAMING 与 FAILURE_PATTERNS"
+      - "完成验收标准前不得跳过任何子项"
+      - "单次代码提交文件数 <= 15，行数 <= 500"
+
+  - name: self_check
+    action: run_validation
+    steps:
+      - mvn -q -DskipTests compile
+      - mvn -q test -pl {task.module}
+      - mvn -q checkstyle:check spotbugs:check
+
+  - name: lark_loop                 # 引入老师讲的 Lark Loop（持续 TDD）
+    action: until_green
+    target: mvn -q test -pl {task.module}
+    max_iterations: 5
+    on_fail: rollback_and_block
+
+  - name: commit
+    action: git_commit
+    message_template: |
+      {commit_type}({module}): {task_subject}
+
+      Task: {task_id}
+      Acceptance:
+      {acceptance_criteria_summary}
+
+      Co-Authored-By: PrecisionQA AI Loop <ai@local>
+
+  - name: update_status_to_completed
+    action: update_task_status
+    value: completed
+    require_validation_pass: true
+
+# ---------- 风险约束 ----------
+guardrails:
+  forbidden_actions:
+    - "git push --force"
+    - "rm -rf"
+    - "git reset --hard"
+    - "@Disabled without issue link"
+    - "catch (Exception e) outside framework boundary"
+
+  required_checks:
+    - test_count_must_not_decrease
+    - jacoco_line_coverage_module_threshold:
+        precision-core: 0.70
+        precision-diff: 0.70
+        precision-graph: 0.70
+    - no_thread_sleep_in_test
+    - no_math_random_in_test
+
+# ---------- 任务拆解上限 ----------
+task_breakdown:
+  max_lines_per_task: 500
+  max_modules_per_task: 1
+  break_down_if_estimate_exceeds: 0.5   # 大于 0.5 人天的任务必须再拆
+
+# ---------- 验收标准 ----------
+acceptance:
+  task_done_when:
+    - all_acceptance_criteria_in_task_doc_checked
+    - all_module_tests_pass
+    - jacoco_threshold_met
+    - commit_message_includes_task_id
+    - failure_patterns_not_violated
+
+  spec_set_done_when:
+    - all_8_spec_files_present
+    - openapi_yaml_generated
+    - readme_quickstart_runnable
+    - dockerfile_builds
+    - e2e_against_petclinic_passes
+
+# ---------- 升级策略 ----------
+escalation:
+  - condition: "max_attempts_per_task exceeded"
+    action: pause_loop_notify_human
+    channel: pr_comment
+
+  - condition: "guardrails violated"
+    action: hard_stop
+    require_human_review: true
+
+  - condition: "spec drift detected"        # 代码和 spec 不一致
+    action: open_change_request
+    template: SPEC_CHANGE_REQUEST.md
