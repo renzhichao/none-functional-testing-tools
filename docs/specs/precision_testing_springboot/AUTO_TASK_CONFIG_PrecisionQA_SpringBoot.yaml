@@ -1,0 +1,67 @@
+version: "1.0"
+project: "precisionqa-springboot"
+status: "draft"
+
+workflow:
+  name: "precision-testing-mvp"
+  mode: "phased"
+
+phases:
+  - id: "phase-0"
+    name: "spec-freeze-and-sample-projects"
+    enabled: true
+    validation:
+      required_docs:
+        - "GAP_PrecisionQA_SpringBoot.md"
+        - "REQ_PrecisionQA_SpringBoot.md"
+        - "FIP_PrecisionQA_SpringBoot.md"
+        - "TASK_LIST_PrecisionQA_SpringBoot.md"
+
+  - id: "phase-1"
+    name: "coverage-pipeline"
+    enabled: true
+    depends_on:
+      - "phase-0"
+    validation:
+      commands:
+        - "mvn -q test"
+      outputs:
+        - "jacoco-report"
+
+  - id: "phase-2"
+    name: "impact-analysis"
+    enabled: true
+    depends_on:
+      - "phase-1"
+    validation:
+      outputs:
+        - "changed-symbols.json"
+        - "impact-analysis.json"
+
+  - id: "phase-3"
+    name: "test-selection-and-gate"
+    enabled: true
+    depends_on:
+      - "phase-2"
+    validation:
+      outputs:
+        - "precision-report.json"
+        - "precision-summary.md"
+
+gates:
+  - id: "gate-01"
+    name: "coverage-mapping-present"
+    fail_on_missing: true
+
+  - id: "gate-02"
+    name: "recommended-tests-generated"
+    fail_on_missing: true
+
+  - id: "gate-03"
+    name: "unknown-impact-threshold"
+    threshold: 0.1
+
+fallback:
+  on_diff_parse_failure: "run-full-test"
+  on_method_mapping_failure: "class-level-selection"
+  on_spring_dynamic_resolution_failure: "broad-selection"
