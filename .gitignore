@@ -21,6 +21,7 @@ Thumbs.db
 
 # Claude Code personal config
 .claude/
+.worktrees/
 
 # Logs
 *.log

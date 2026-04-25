@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PrecisionQA 精准测试平台原型</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --panel: #ffffff;
+      --sidebar: #111827;
+      --sidebar-soft: #1f2937;
+      --primary: #4f46e5;
+      --primary-soft: #eef2ff;
+      --accent: #06b6d4;
+      --success: #16a34a;
+      --warning: #f59e0b;
+      --danger: #dc2626;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --shadow: 0 18px 45px rgba(15, 23, 42, 0.08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .app { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
+    .sidebar { background: linear-gradient(180deg, var(--sidebar), #0f172a); color: #fff; padding: 24px 18px; }
+    .brand { display: flex; gap: 12px; align-items: center; margin-bottom: 28px; }
+    .brand-logo { width: 42px; height: 42px; border-radius: 14px; background: linear-gradient(135deg, var(--primary), var(--accent)); display: grid; place-items: center; font-weight: 800; }
+    .brand-title { font-size: 18px; font-weight: 800; }
+    .brand-subtitle { font-size: 12px; color: #9ca3af; margin-top: 2px; }
+    .nav { display: grid; gap: 8px; }
+    .nav button { border: 0; width: 100%; text-align: left; padding: 12px 14px; border-radius: 12px; color: #cbd5e1; background: transparent; cursor: pointer; font-size: 14px; }
+    .nav button.active, .nav button:hover { background: var(--sidebar-soft); color: #fff; }
+    .main { display: grid; grid-template-rows: auto 1fr; }
+    .topbar { height: 76px; background: rgba(255,255,255,0.86); backdrop-filter: blur(16px); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 28px; position: sticky; top: 0; z-index: 5; }
+    .title h1 { margin: 0; font-size: 22px; }
+    .title p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+    .toolbar { display: flex; gap: 10px; align-items: center; }
+    select, .btn { border: 1px solid var(--border); border-radius: 12px; background: #fff; padding: 10px 12px; font-size: 14px; }
+    .btn { cursor: pointer; font-weight: 700; }
+    .btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .content { padding: 28px; }
+    .grid { display: grid; gap: 18px; }
+    .grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 20px; padding: 20px; box-shadow: var(--shadow); }
+    .metric { color: var(--muted); font-size: 13px; }
+    .metric strong { display: block; color: var(--text); font-size: 30px; margin-top: 8px; }
+    .badge { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 5px 10px; font-size: 12px; font-weight: 700; }
+    .badge.success { color: #166534; background: #dcfce7; }
+    .badge.warning { color: #92400e; background: #fef3c7; }
+    .badge.danger { color: #991b1b; background: #fee2e2; }
+    .badge.info { color: #3730a3; background: var(--primary-soft); }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--border); font-size: 13px; }
+    th { color: var(--muted); font-weight: 700; }
+    .progress { height: 9px; background: #e5e7eb; border-radius: 999px; overflow: hidden; }
+    .progress span { display: block; height: 100%; background: linear-gradient(90deg, var(--primary), var(--accent)); }
+    .bars { display: flex; align-items: end; gap: 8px; height: 120px; }
+    .bars span { flex: 1; border-radius: 10px 10px 0 0; background: linear-gradient(180deg, var(--primary), var(--accent)); min-height: 18px; }
+    .timeline { display: grid; gap: 12px; }
+    .timeline div { border-left: 3px solid var(--primary); padding-left: 12px; color: var(--muted); }
+    .heatmap { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+    .heat { border-radius: 12px; padding: 14px 8px; text-align: center; font-size: 12px; color: #fff; }
+    .empty { border: 1px dashed var(--border); border-radius: 16px; padding: 24px; color: var(--muted); text-align: center; background: #fafafa; }
+    @media (max-width: 960px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar { position: static; }
+      .grid.cols-2, .grid.cols-3, .grid.cols-4 { grid-template-columns: 1fr; }
+      .topbar { height: auto; gap: 16px; align-items: flex-start; flex-direction: column; padding: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <noscript>请启用 JavaScript 以体验完整交互；当前页面仍可作为 PrecisionQA 静态原型查看。</noscript>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo">PQ</div>
+        <div>
+          <div class="brand-title">PrecisionQA</div>
+          <div class="brand-subtitle">精准测试平台</div>
+        </div>
+      </div>
+      <nav id="nav" class="nav"></nav>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div class="title">
+          <h1 id="page-title">总览 Dashboard</h1>
+          <p id="page-desc">代码变更驱动的精准测试质量驾驶舱</p>
+        </div>
+        <div class="toolbar">
+          <select id="project-select" aria-label="选择项目"></select>
+          <span class="badge info">main / staging</span>
+          <button class="btn primary" id="quick-scan">扫描变更</button>
+        </div>
+      </header>
+      <section id="content" class="content">
+        <div class="empty">原型加载中...</div>
+      </section>
+    </main>
+  </div>
+  <script>
+    const state = { page: 'dashboard', projectId: 'paycore', scanned: false, recommended: false, selectedReport: 'impact' };
+    const pages = [
+      { id: 'dashboard', label: '总览 Dashboard', desc: '代码变更驱动的精准测试质量驾驶舱' },
+      { id: 'projects', label: '项目空间', desc: '统一管理项目接入、覆盖基线与 CI 状态' },
+      { id: 'impact', label: '变更影响分析', desc: '从代码 diff 到影响模块、依赖链和风险评分' },
+      { id: 'recommend', label: '智能用例推荐', desc: '生成最小可信测试集合并解释推荐理由' },
+      { id: 'coverage', label: '覆盖率治理', desc: '聚合多维覆盖率并推动盲区收敛' },
+      { id: 'gates', label: '质量门禁', desc: '将精准测试结果接入 PR 和发布流水线' },
+      { id: 'reports', label: '报告中心', desc: '沉淀可追溯质量报告与整改建议' },
+      { id: 'settings', label: '平台设置', desc: '配置仓库、CI/CD、测试框架、权限和通知' }
+    ];
+    const projects = [
+      {
+        id: 'paycore', name: '支付核心 PayCore', domain: '金融支付', stack: 'Java / Go / TypeScript', coverage: 86, branch: 78, method: 82, requirement: 74,
+        saved: 72, gate: 'warning', risk: 83, ci: 'GitLab CI 已接入', baseline: '2026.04.25-rc1',
+        modules: ['支付路由', '账务记账', '风控校验', '订单网关', '清结算'],
+        changes: ['src/payment/RouteService.java', 'src/risk/RuleEvaluator.go', 'web/checkout/Confirm.tsx'],
+        tests: [
+          ['支付路由-银行卡快捷支付成功链路', 'E2E', '支付路由 / 订单网关', '8m', 96, '覆盖本次变更入口与核心交易链路'],
+          ['风控规则-高风险用户拦截', '集成', '风控校验', '5m', 92, '覆盖变更方法和上游调用服务'],
+          ['账务记账-幂等补偿', '集成', '账务记账', '6m', 88, '历史上发现过该模块缺陷'],
+          ['收银台确认页-优惠券组合', 'UI', '订单网关', '4m', 81, '覆盖前端确认页变更和关键分支']
+        ]
+      },
+      {
+        id: 'retail', name: '零售中台 RetailHub', domain: '电商零售', stack: 'Java / Python / Vue', coverage: 79, branch: 70, method: 76, requirement: 68,
+        saved: 64, gate: 'danger', risk: 91, ci: 'Jenkins 已接入', baseline: '2026.04.24-release',
+        modules: ['商品中心', '库存中心', '营销中心', '订单履约', '会员权益'],
+        changes: ['catalog/SkuMergeService.java', 'promo/coupon_rule.py', 'fulfillment/StockLock.vue'],
+        tests: [
+          ['库存锁定-并发扣减一致性', '集成', '库存中心', '7m', 94, '覆盖高风险库存扣减链路'],
+          ['营销券叠加-满减互斥校验', '单元', '营销中心', '3m', 89, '覆盖规则变更分支'],
+          ['商品合并-多规格迁移', 'E2E', '商品中心', '9m', 84, '覆盖依赖链路和历史缺陷模块']
+        ]
+      },
+      {
+        id: 'crm', name: '客户运营 CRM+', domain: '企业服务', stack: 'Node.js / Python / React', coverage: 91, branch: 83, method: 88, requirement: 81,
+        saved: 78, gate: 'success', risk: 58, ci: 'GitHub Actions 已接入', baseline: '2026.04.25-main',
+        modules: ['客户画像', '线索分配', '触达任务', '权限中心', '数据同步'],
+        changes: ['lead/AssignPolicy.ts', 'profile/tag_sync.py'],
+        tests: [
+          ['线索分配-区域优先策略', '单元', '线索分配', '2m', 93, '覆盖变更策略函数'],
+          ['客户标签同步-失败重试', '集成', '数据同步', '4m', 87, '覆盖下游同步依赖']
+        ]
+      }
+    ];
+    function project() { return projects.find(item => item.id === state.projectId); }
+    function gateBadge(status) { return status === 'success' ? '<span class="badge success">通过</span>' : status === 'warning' ? '<span class="badge warning">需关注</span>' : '<span class="badge danger">未通过</span>'; }
+    function riskBadge(score) { return score >= 85 ? '<span class="badge danger">高风险</span>' : score >= 70 ? '<span class="badge warning">中风险</span>' : '<span class="badge success">低风险</span>'; }
+    function metric(label, value, hint) { return `<div class="card metric">${label}<strong>${value}</strong><span>${hint}</span></div>`; }
+    function rows(items) { return items.map(item => `<tr>${item.map(cell => `<td>${cell}</td>`).join('')}</tr>`).join(''); }
+    function progress(value) { return `<div class="progress"><span style="width:${value}%"></span></div>`; }
+    function barChart(values) { return `<div class="bars">${values.map(value => `<span style="height:${value}%"></span>`).join('')}</div>`; }
+
+    function renderNav() {
+      document.getElementById('nav').innerHTML = pages.map(page => `<button class="${state.page === page.id ? 'active' : ''}" onclick="state.page='${page.id}';render()">${page.label}</button>`).join('');
+    }
+
+    function renderProjectSelect() {
+      const select = document.getElementById('project-select');
+      select.innerHTML = projects.map(item => `<option value="${item.id}" ${item.id === state.projectId ? 'selected' : ''}>${item.name}</option>`).join('');
+    }
+
+    function render() {
+      const currentPage = pages.find(page => page.id === state.page) || pages[0];
+      const current = project();
+      document.getElementById('page-title').textContent = currentPage.label;
+      document.getElementById('page-desc').textContent = currentPage.desc;
+      renderNav();
+      renderProjectSelect();
+      const pageMap = {
+        dashboard: dashboardPage,
+        projects: projectsPage,
+        impact: impactPage,
+        recommend: recommendPage,
+        coverage: coveragePage,
+        gates: gatesPage,
+        reports: reportsPage,
+        settings: settingsPage
+      };
+      document.getElementById('content').innerHTML = pageMap[currentPage.id](current);
+    }
+
+    function dashboardPage(current) {
+      return `
+        <div class="grid cols-4">
+          ${metric('综合覆盖率', current.coverage + '%', '较上周 +3.2%')}
+          ${metric('推荐节省时长', current.saved + '%', '本次回归预计节省 5.6h')}
+          ${metric('变更风险评分', current.risk, riskBadge(current.risk))}
+          ${metric('门禁状态', gateBadge(current.gate), current.ci)}
+        </div>
+        <div class="grid cols-2" style="margin-top:18px">
+          <div class="card"><h3>质量趋势</h3>${barChart([58, 64, 69, 73, 78, current.coverage])}<p class="metric">覆盖率、推荐命中率和门禁通过率持续提升。</p></div>
+          <div class="card"><h3>近期事件</h3><div class="timeline"><div>PR #482 扫描完成，影响 ${current.modules.slice(0, 2).join('、')}</div><div>推荐 ${current.tests.length} 条高价值用例，预计压缩 ${current.saved}% 执行量</div><div>新增覆盖盲区 2 个，已生成治理任务</div></div></div>
+        </div>`;
+    }
+
+    function projectsPage() {
+      return `<div class="card"><h3>项目接入状态</h3><table><thead><tr><th>项目</th><th>业务域</th><th>语言栈</th><th>覆盖率</th><th>CI状态</th><th>门禁</th></tr></thead><tbody>${projects.map(item => `<tr><td>${item.name}</td><td>${item.domain}</td><td>${item.stack}</td><td>${item.coverage}% ${progress(item.coverage)}</td><td>${item.ci}</td><td>${gateBadge(item.gate)}</td></tr>`).join('')}</tbody></table></div>`;
+    }
+
+    function impactPage(current) {
+      if (!state.scanned) {
+        return `<div class="empty"><h3>尚未扫描变更</h3><p>点击按钮后，平台将解析 PR diff、依赖图和历史缺陷数据。</p><button class="btn primary" onclick="scanChanges()">扫描变更</button></div>`;
+      }
+      return `
+        <div class="grid cols-3">
+          ${metric('变更文件', current.changes.length, 'commit a8f3c21')}
+          ${metric('影响模块', current.modules.length, current.modules.slice(0, 3).join(' / '))}
+          ${metric('风险等级', riskBadge(current.risk), '结合复杂度、覆盖率与缺陷历史')}
+        </div>
+        <div class="grid cols-2" style="margin-top:18px">
+          <div class="card"><h3>变更文件</h3><table><tbody>${rows(current.changes.map((file, index) => [file, index === 0 ? '核心入口' : '依赖节点']))}</tbody></table></div>
+          <div class="card"><h3>影响链路</h3><div class="timeline">${current.modules.map((module, index) => `<div>${index + 1}. ${module}：依赖距离 ${index + 1}，需验证关键分支</div>`).join('')}</div></div>
+        </div>`;
+    }
+
+    function recommendPage(current) {
+      if (!state.recommended) {
+        return `<div class="empty"><h3>等待生成推荐集合</h3><p>推荐引擎将综合覆盖映射、依赖距离、历史缺陷和执行成本。</p><button class="btn primary" onclick="generateRecommendation()">生成推荐</button></div>`;
+      }
+      return `
+        <div class="grid cols-3">
+          ${metric('推荐用例', current.tests.length, '覆盖高风险变更')}
+          ${metric('预计耗时', current.tests.length * 6 + 'm', '全量回归约 2.5h')}
+          ${metric('节省时间', current.saved + '%', '置信度 92%')}
+        </div>
+        <div class="card" style="margin-top:18px"><h3>推荐用例清单</h3><table><thead><tr><th>用例</th><th>类型</th><th>覆盖模块</th><th>耗时</th><th>置信度</th><th>推荐理由</th></tr></thead><tbody>${current.tests.map(test => `<tr><td>${test[0]}</td><td>${test[1]}</td><td>${test[2]}</td><td>${test[3]}</td><td>${test[4]}%</td><td>${test[5]}</td></tr>`).join('')}</tbody></table></div>`;
+    }
+
+    function coveragePage(current) {
+      const blindSpots = current.modules.slice(0, 3).map((module, index) => [module, `${68 + index * 5}%`, index === 0 ? '新增分支未覆盖' : '手工用例未绑定代码节点', riskBadge(current.risk - index * 8)]);
+      return `
+        <div class="grid cols-4">
+          ${metric('行覆盖率', current.coverage + '%', progress(current.coverage))}
+          ${metric('分支覆盖率', current.branch + '%', progress(current.branch))}
+          ${metric('方法覆盖率', current.method + '%', progress(current.method))}
+          ${metric('需求覆盖率', current.requirement + '%', progress(current.requirement))}
+        </div>
+        <div class="grid cols-2" style="margin-top:18px">
+          <div class="card"><h3>模块覆盖热力图</h3><div class="heatmap">${current.modules.concat(current.modules).slice(0, 6).map((module, index) => `<div class="heat" style="background:${index % 3 === 0 ? '#dc2626' : index % 3 === 1 ? '#f59e0b' : '#16a34a'}">${module}<br>${70 + index * 4}%</div>`).join('')}</div></div>
+          <div class="card"><h3>覆盖盲区</h3><table><thead><tr><th>模块</th><th>覆盖率</th><th>问题</th><th>风险</th></tr></thead><tbody>${rows(blindSpots)}</tbody></table></div>
+        </div>`;
+    }
+
+    function gatesPage(current) {
+      const statusText = current.gate === 'success' ? '本次变更满足发布要求' : current.gate === 'warning' ? '建议补充高风险链路验证' : '新增代码覆盖率低于阈值，阻断合并';
+      return `
+        <div class="grid cols-3">
+          ${metric('门禁结果', gateBadge(current.gate), statusText)}
+          ${metric('新增代码覆盖率', current.branch + '%', current.branch >= 75 ? '达到阈值' : '低于 75% 阈值')}
+          ${metric('高风险模块覆盖', current.requirement + '%', '目标阈值 80%')}
+        </div>
+        <div class="card" style="margin-top:18px"><h3>门禁策略</h3><table><thead><tr><th>策略</th><th>阈值</th><th>状态</th><th>处置</th></tr></thead><tbody>${rows([
+          ['新增代码行覆盖率', '>= 80%', current.coverage >= 80 ? gateBadge('success') : gateBadge('danger'), '未达标则阻断合并'],
+          ['高风险模块分支覆盖', '>= 75%', current.branch >= 75 ? gateBadge('success') : gateBadge('danger'), '要求补充推荐用例'],
+          ['推荐用例执行结果', '100% 通过', gateBadge(current.gate), '失败需负责人审批豁免']
+        ])}</tbody></table></div>`;
+    }
+
+    function reportsPage(current) {
+      const details = {
+        impact: ['影响分析报告', `本次变更影响 ${current.modules.length} 个模块，风险评分 ${current.risk}。`, '建议优先验证支付、库存或权限类高风险链路。'],
+        coverage: ['覆盖趋势报告', `综合覆盖率 ${current.coverage}%，需求覆盖率 ${current.requirement}%。`, '建议关闭新增分支覆盖盲区并绑定手工用例。'],
+        gate: ['门禁审计报告', `当前门禁状态：${current.gate === 'success' ? '通过' : current.gate === 'warning' ? '需关注' : '未通过'}。`, '所有豁免和策略变更均进入审计日志。']
+      };
+      const selected = details[state.selectedReport];
+      return `
+        <div class="grid cols-3">
+          <button class="btn" onclick="state.selectedReport='impact';render()">影响分析报告</button>
+          <button class="btn" onclick="state.selectedReport='coverage';render()">覆盖趋势报告</button>
+          <button class="btn" onclick="state.selectedReport='gate';render()">门禁审计报告</button>
+        </div>
+        <div class="card" style="margin-top:18px"><h3>${selected[0]}</h3><p>${selected[1]}</p><p class="metric">${selected[2]}</p><div class="timeline"><div>生成时间：2026-04-25 15:30</div><div>报告结论已同步到项目质量空间</div><div>整改建议可同步 Jira / 禅道</div></div></div>`;
+    }
+
+    function settingsPage(current) {
+      return `
+        <div class="grid cols-2">
+          <div class="card"><h3>集成配置</h3><table><tbody>${rows([
+            ['代码仓库', 'GitLab / GitHub Webhook 已启用'],
+            ['CI/CD', current.ci],
+            ['测试框架', 'JUnit / TestNG / Jest / Pytest'],
+            ['通知', '企业微信 / 邮件 / Webhook']
+          ])}</tbody></table></div>
+          <div class="card"><h3>角色权限</h3><table><tbody>${rows([
+            ['研发工程师', '查看所属项目、执行影响分析'],
+            ['测试工程师', '复核推荐用例、补充覆盖绑定'],
+            ['测试负责人', '配置团队门禁、审批豁免'],
+            ['管理员', '配置全局集成、租户和审计策略']
+          ])}</tbody></table></div>
+        </div>`;
+    }
+
+    function scanChanges() { state.scanned = true; state.page = 'impact'; render(); }
+    function generateRecommendation() { state.scanned = true; state.recommended = true; state.page = 'recommend'; render(); }
+
+    function init() {
+      renderNav();
+      renderProjectSelect();
+      document.getElementById('project-select').addEventListener('change', event => {
+        state.projectId = event.target.value;
+        state.scanned = false;
+        state.recommended = false;
+        render();
+      });
+      document.getElementById('quick-scan').addEventListener('click', scanChanges);
+      render();
+    }
+
+    init();
+  </script>
+</body>
+</html>
